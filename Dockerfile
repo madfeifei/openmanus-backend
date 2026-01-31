@@ -15,9 +15,6 @@ RUN git clone https://github.com/FoundationAgents/OpenManus.git /app/OpenManus
 WORKDIR /app/OpenManus
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Install Playwright browsers (optional, for browser automation)
-RUN playwright install-deps && playwright install
-
 # Copy backend code
 WORKDIR /app
 COPY requirements.txt .
