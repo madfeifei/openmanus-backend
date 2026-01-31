@@ -2,28 +2,21 @@ FROM python:3.12-slim
 
 WORKDIR /app
 
-# Install system dependencies
+# Install only essential system dependencies
 RUN apt-get update && apt-get install -y \
     git \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
-# Clone OpenManus
-RUN git clone https://github.com/FoundationAgents/OpenManus.git /app/OpenManus
-
-# Install OpenManus dependencies
-WORKDIR /app/OpenManus
-RUN pip install --no-cache-dir -r requirements.txt
-
-# Copy backend code
-WORKDIR /app
+# Copy backend requirements and install them first
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
+# Copy backend code
 COPY main.py .
 
-# Create config directory
-RUN mkdir -p /app/OpenManus/config
+# Create workspace directory
+RUN mkdir -p /app/workspace
 
 # Expose port
 EXPOSE 8000
