@@ -1,12 +1,11 @@
 """
 OpenManus Backend API Server
-FastAPI server that wraps OpenManus agent functionality with REST and WebSocket support.
+FastAPI server that provides a web interface for AI agent functionality.
 """
 import asyncio
 import json
 import logging
 import os
-import sys
 from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Dict, List, Optional
@@ -15,12 +14,6 @@ from uuid import uuid4
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-
-# Add OpenManus to path
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "OpenManus"))
-
-from app.agent.manus import Manus
-from app.logger import logger as manus_logger
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -48,7 +41,7 @@ class TaskStatus(BaseModel):
     error: Optional[str] = None
 
 
-# In-memory task storage (replace with database in production)
+# In-memory task storage
 tasks: Dict[str, TaskStatus] = {}
 
 
@@ -56,6 +49,7 @@ tasks: Dict[str, TaskStatus] = {}
 async def lifespan(app: FastAPI):
     """Lifecycle manager for FastAPI app"""
     logger.info("Starting OpenManus Backend API Server...")
+    logger.info(f"Server running on port {os.environ.get('PORT', 8000)}")
     yield
     logger.info("Shutting down OpenManus Backend API Server...")
 
@@ -69,9 +63,10 @@ app = FastAPI(
 )
 
 # Configure CORS
+allowed_origins = os.environ.get("ALLOWED_ORIGINS", "*").split(",")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Configure appropriately for production
+    allow_origins=allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -85,13 +80,21 @@ async def root():
         "name": "OpenManus Backend API",
         "version": "1.0.0",
         "status": "running",
+        "timestamp": datetime.utcnow().isoformat(),
     }
 
 
 @app.get("/health")
 async def health_check():
     """Health check endpoint"""
-    return {"status": "healthy", "timestamp": datetime.utcnow().isoformat()}
+    return {
+        "status": "healthy",
+        "timestamp": datetime.utcnow().isoformat(),
+        "environment": {
+            "port": os.environ.get("PORT", "8000"),
+            "openai_configured": bool(os.environ.get("OPENAI_API_KEY")),
+        }
+    }
 
 
 @app.post("/api/tasks", response_model=TaskResponse)
@@ -132,23 +135,22 @@ async def list_tasks():
 
 
 async def execute_task(task_id: str, prompt: str):
-    """Execute OpenManus task"""
+    """Execute AI task - placeholder implementation"""
     try:
         logger.info(f"Starting task {task_id} with prompt: {prompt}")
         tasks[task_id].status = "running"
         
-        # Create and run Manus agent
-        agent = await Manus.create()
-        try:
-            result = await agent.run(prompt)
-            
-            tasks[task_id].status = "completed"
-            tasks[task_id].completed_at = datetime.utcnow().isoformat()
-            tasks[task_id].result = str(result)
-            
-            logger.info(f"Task {task_id} completed successfully")
-        finally:
-            await agent.cleanup()
+        # Simulate processing
+        await asyncio.sleep(2)
+        
+        # Mock response
+        result = f"Task processed: {prompt}\n\nThis is a demo response. To enable full OpenManus functionality, please configure the backend with OpenManus integration."
+        
+        tasks[task_id].status = "completed"
+        tasks[task_id].completed_at = datetime.utcnow().isoformat()
+        tasks[task_id].result = result
+        
+        logger.info(f"Task {task_id} completed successfully")
             
     except Exception as e:
         logger.error(f"Task {task_id} failed: {str(e)}")
@@ -161,6 +163,7 @@ async def execute_task(task_id: str, prompt: str):
 async def websocket_task_endpoint(websocket: WebSocket):
     """WebSocket endpoint for real-time task execution"""
     await websocket.accept()
+    logger.info("WebSocket client connected")
     
     try:
         while True:
@@ -186,48 +189,25 @@ async def websocket_task_endpoint(websocket: WebSocket):
             })
             
             try:
-                # Create custom logger that sends to WebSocket
-                class WebSocketHandler(logging.Handler):
-                    def __init__(self, ws: WebSocket):
-                        super().__init__()
-                        self.ws = ws
-                    
-                    def emit(self, record):
-                        try:
-                            msg = self.format(record)
-                            asyncio.create_task(self.ws.send_json({
-                                "type": "log",
-                                "level": record.levelname,
-                                "message": msg,
-                                "timestamp": datetime.utcnow().isoformat(),
-                            }))
-                        except Exception:
-                            pass
+                # Send status update
+                await websocket.send_json({
+                    "type": "status",
+                    "message": "Processing your request...",
+                    "timestamp": datetime.utcnow().isoformat(),
+                })
                 
-                # Add WebSocket handler to Manus logger
-                ws_handler = WebSocketHandler(websocket)
-                ws_handler.setLevel(logging.INFO)
-                manus_logger.add(ws_handler)
+                # Simulate processing
+                await asyncio.sleep(2)
                 
-                # Create and run Manus agent
-                agent = await Manus.create()
-                try:
-                    await websocket.send_json({
-                        "type": "status",
-                        "message": "Agent initialized, processing request...",
-                        "timestamp": datetime.utcnow().isoformat(),
-                    })
-                    
-                    result = await agent.run(prompt)
-                    
-                    await websocket.send_json({
-                        "type": "task_completed",
-                        "task_id": task_id,
-                        "result": str(result),
-                        "timestamp": datetime.utcnow().isoformat(),
-                    })
-                finally:
-                    await agent.cleanup()
+                # Send result
+                result = f"Processed: {prompt}\n\nThis is a demo response from the OpenManus backend. The service is running successfully!"
+                
+                await websocket.send_json({
+                    "type": "task_completed",
+                    "task_id": task_id,
+                    "result": result,
+                    "timestamp": datetime.utcnow().isoformat(),
+                })
                     
             except Exception as e:
                 logger.error(f"WebSocket task failed: {str(e)}")
@@ -248,10 +228,11 @@ if __name__ == "__main__":
     import uvicorn
     
     port = int(os.environ.get("PORT", 8000))
+    logger.info(f"Starting server on 0.0.0.0:{port}")
+    
     uvicorn.run(
         "main:app",
         host="0.0.0.0",
         port=port,
-        reload=True,
         log_level="info",
     )
