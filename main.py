@@ -206,6 +206,19 @@ async def websocket_endpoint(websocket: WebSocket):
         active_connections.remove(websocket)
 
 
+@app.websocket("/ws")
+async def websocket_root(websocket: WebSocket):
+    await _ws_handler(websocket)
+
+@app.websocket("/ws/tasks")
+async def websocket_tasks(websocket: WebSocket):
+    await _ws_handler(websocket)
+
+@app.websocket("/ws/chat")
+async def websocket_chat(websocket: WebSocket):
+    await _ws_handler(websocket)
+    
+
 async def execute_task(task_id: str, prompt: str):
     """Execute a task in the background"""
     try:
