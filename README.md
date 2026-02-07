@@ -1,164 +1,115 @@
-# OpenManus Backend API
+# OpenManus Node.js Backend
 
-FastAPI backend service that wraps OpenManus agent functionality with REST and WebSocket support.
+Standalone Node.js backend for OpenManus web application, providing tRPC API and database persistence.
 
 ## Features
 
-- **REST API**: Submit and manage tasks asynchronously
-- **WebSocket**: Real-time streaming of agent execution
-- **Task Management**: Track task status and results
-- **CORS Support**: Configurable for frontend integration
+- **tRPC API** - Type-safe API endpoints
+- **MySQL Database** - Chat sessions and messages persistence
+- **User Authentication** - Manus OAuth integration
+- **CORS Enabled** - Cross-origin requests support
 
-## API Endpoints
+## Tech Stack
 
-### REST API
+- Node.js 20+
+- Express 4
+- tRPC 11
+- Drizzle ORM
+- MySQL/TiDB
 
-- `GET /` - API information
-- `GET /health` - Health check
-- `POST /api/tasks` - Create a new task
-- `GET /api/tasks/{task_id}` - Get task status
-- `GET /api/tasks` - List all tasks
-
-### WebSocket
-
-- `WS /ws/tasks` - Real-time task execution with streaming logs
-
-## Local Development
+## Getting Started
 
 ### Prerequisites
 
-- Python 3.12+
-- OpenAI API key
+- Node.js 20 or higher
+- pnpm (or npm/yarn)
+- MySQL database
 
-### Setup
+### Installation
 
-1. Clone OpenManus:
 ```bash
-git clone https://github.com/FoundationAgents/OpenManus.git
-cd OpenManus
-pip install -r requirements.txt
-cd ..
-```
+# Install dependencies
+pnpm install
 
-2. Install backend dependencies:
-```bash
-pip install -r requirements.txt
-```
-
-3. Configure environment:
-```bash
+# Configure environment variables
 cp .env.example .env
-# Edit .env and add your API keys
+# Edit .env with your actual values
+
+# Push database schema
+pnpm db:push
+
+# Start development server
+pnpm dev
 ```
 
-4. Create OpenManus config:
+### Production Deployment
+
 ```bash
-mkdir -p OpenManus/config
-cp OpenManus/config/config.example.toml OpenManus/config/config.toml
-# Edit config.toml and add your API keys
+# Build for production
+pnpm build
+
+# Start production server
+pnpm start
 ```
 
-5. Run the server:
-```bash
-python main.py
-```
+## Environment Variables
 
-The API will be available at `http://localhost:8000`
+See `.env.example` for required environment variables.
+
+Key variables:
+- `DATABASE_URL` - MySQL connection string
+- `PORT` - Server port (default: 3001)
+- `JWT_SECRET` - Secret for JWT signing
+- `OAUTH_SERVER_URL` - Manus OAuth server URL
+- `VITE_APP_ID` - Manus app ID
+
+## API Endpoints
+
+- `GET /health` - Health check endpoint
+- `POST /api/trpc/*` - tRPC API endpoints
 
 ## Deployment
 
 ### Railway
 
-1. Install Railway CLI:
-```bash
-npm install -g @railway/cli
-```
-
-2. Login and deploy:
-```bash
-railway login
-railway init
-railway up
-```
-
-3. Set environment variables in Railway dashboard:
-- `OPENAI_API_KEY`
-- `ANTHROPIC_API_KEY` (optional)
-
-### Render
-
-1. Create a new Web Service on Render
+1. Create a new project on Railway
 2. Connect your GitHub repository
-3. Render will automatically detect the `render.yaml` configuration
-4. Set environment variables in Render dashboard
+3. Set environment variables in Railway dashboard
+4. Deploy!
 
-### Docker
+Railway will automatically:
+- Install dependencies
+- Run build command
+- Start the server
 
-Build and run with Docker:
+## Development
 
 ```bash
-docker build -t openmanus-backend .
-docker run -p 8000:8000 \
-  -e OPENAI_API_KEY=your-key \
-  openmanus-backend
+# Run in development mode with hot reload
+pnpm dev
+
+# Type check
+pnpm tsc --noEmit
+
+# Database migrations
+pnpm db:push
 ```
 
-## Configuration
+## Project Structure
 
-### Environment Variables
-
-- `PORT` - Server port (default: 8000)
-- `HOST` - Server host (default: 0.0.0.0)
-- `OPENAI_API_KEY` - OpenAI API key (required)
-- `ANTHROPIC_API_KEY` - Anthropic API key (optional)
-- `ALLOWED_ORIGINS` - CORS allowed origins
-
-### OpenManus Configuration
-
-Edit `OpenManus/config/config.toml`:
-
-```toml
-[llm]
-model = "gpt-4o"
-base_url = "https://api.openai.com/v1"
-api_key = "sk-..."
-max_tokens = 4096
-temperature = 0.0
 ```
-
-## Usage Examples
-
-### REST API
-
-Create a task:
-```bash
-curl -X POST http://localhost:8000/api/tasks \
-  -H "Content-Type: application/json" \
-  -d '{"prompt": "Create a Python script to analyze CSV data"}'
-```
-
-Check task status:
-```bash
-curl http://localhost:8000/api/tasks/{task_id}
-```
-
-### WebSocket
-
-Connect with JavaScript:
-```javascript
-const ws = new WebSocket('ws://localhost:8000/ws/tasks');
-
-ws.onopen = () => {
-  ws.send(JSON.stringify({
-    prompt: 'Create a Python script to analyze CSV data',
-    task_id: 'optional-task-id'
-  }));
-};
-
-ws.onmessage = (event) => {
-  const data = JSON.parse(event.data);
-  console.log(data.type, data);
-};
+src/
+  _core/          # Core functionality (auth, context, etc.)
+  routers.ts      # tRPC router definitions
+  db.ts           # Database helpers
+  chatDb.ts       # Chat-specific database operations
+  index.ts        # Server entry point
+drizzle/
+  schema.ts       # Database schema
+  migrations/     # Database migrations
+shared/
+  const.ts        # Shared constants
+  types.ts        # Shared types
 ```
 
 ## License
